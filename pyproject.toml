@@ -29,6 +29,7 @@ classifiers = [
     "Programming Language :: Python :: Free Threading :: 2 - Beta",
     "Topic :: Scientific/Engineering",
     "Topic :: Software Development :: Libraries",
+    "Typing :: Typed",
 ]
 
 [project.urls]
@@ -37,9 +38,14 @@ Repository = "https://github.com/lemire/fastrand"
 Issues = "https://github.com/lemire/fastrand/issues"
 
 [tool.setuptools]
+packages = ["fastrand"]
+package-dir = {"" = "src"}
 ext-modules = [
-    {name = "fastrand", sources = ["fastrandmodule.c"]}
+    {name = "fastrand._fastrand", sources = ["src/fastrandmodule.c"]}
 ]
+
+[tool.setuptools.package-data]
+fastrand = ["py.typed", "*.pyi"]
 
 [tool.cibuildwheel]
 # Build wheels for all platforms (CPython 3.9-3.15, plus the free-threaded

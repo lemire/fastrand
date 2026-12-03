@@ -285,23 +285,23 @@ xorshift128plus_uniform(PyObject* self, PyObject* args) {
 static PyMethodDef FastRandMethods[] =
 {
 #if defined(__SIZEOF_INT128__) && INTPTR_MAX == INT64_MAX
-    {"xorshift128plusbounded", xorshift128plusbounded, METH_O, "Generate random integer in the interval [0,range) using xorshift128+. The interval should be no wider than 2**64-1 and the parameter must be representable as a 64-bit integer. This function is only available on 64-bit platforms."},
+    {"xorshift128plusbounded", xorshift128plusbounded, METH_O, "xorshift128plusbounded(range, /)\n--\n\nGenerate random integer in the interval [0,range) using xorshift128+. The interval should be no wider than 2**64-1 and the parameter must be representable as a 64-bit integer. This function is only available on 64-bit platforms."},
 #if PY_MAJOR_VERSION >= 3 && PY_MINOR_VERSION >= 7
-    {"xorshift128plusrandint", (PyCFunction)xorshift128plusrandint, METH_FASTCALL, "Generate random integer in the interval provided using xorshift128+. The interval should be no wider than 2**64-1 and the parameters must be representable as 64-bit integers. This function is only available on 64-bit platforms."},
+    {"xorshift128plusrandint", (PyCFunction)xorshift128plusrandint, METH_FASTCALL, "xorshift128plusrandint(a, b, /)\n--\n\nGenerate random integer in the interval provided using xorshift128+. The interval should be no wider than 2**64-1 and the parameters must be representable as 64-bit integers. This function is only available on 64-bit platforms."},
 #endif // PY_MAJOR_VERSION >= 3 && PY_MINOR_VERSION >= 7
 #endif // defined(__SIZEOF_INT128__) && INTPTR_MAX == INT64_MAX
 #if PY_MAJOR_VERSION >= 3 && PY_MINOR_VERSION >= 7
-    {"pcg32randint", (PyCFunction)pcg32randint, METH_FASTCALL, "Generate random integer in the interval provided using PCG32. The interval should be no wider than 2**32-1 and the parameters must be representable as a long which is a 64-bit integer on 64-bit platforms."},
+    {"pcg32randint", (PyCFunction)pcg32randint, METH_FASTCALL, "pcg32randint(a, b, /)\n--\n\nGenerate random integer in the interval provided using PCG32. The interval should be no wider than 2**32-1 and the parameters must be representable as a long which is a 64-bit integer on 64-bit platforms."},
 #endif // PY_MAJOR_VERSION >= 3 && PY_MINOR_VERSION >= 7
-     {"xorshift128plus", xorshift, METH_NOARGS, "generate random integer (64 bits) using xorshift128+"},
-     {"xorshift128plus_uniform", xorshift128plus_uniform, METH_NOARGS, "Generate a random double in [0, 1) using xorshift128+."},
-     {"pcg32", pcg32, METH_NOARGS, "Generate random integer (32 bits) using PCG32, a 32-bit integer is no larger than 2**32-1."},
-     {"pcg32bounded", pcg32bounded, METH_O, "Generate random integer in the 32-bit interval [0,range) using PCG32. A 32-bit integer is no larger than 2**32-1."},
-     {"pcg32_uniform", pcg32_uniform, METH_NOARGS, "Generate a random double in [0, 1) using PCG32."},
-     {"pcg32inc", pcg32inc, METH_O, "change the increment parameter of the pcg32 generator (global, for experts)."},
-     {"pcg32_seed", pcg32state, METH_O, "seed the pcg32 generator (global)."},
-     {"xorshift128plus_seed1", xorshift128plus_seed1, METH_O, "seed the xorshift128+ generator (global, first 64 bits)."},
-     {"xorshift128plus_seed2", xorshift128plus_seed2, METH_O, "seed the xorshift128+ generator (global, second 64 bits)."},
+     {"xorshift128plus", xorshift, METH_NOARGS, "xorshift128plus()\n--\n\ngenerate random integer (64 bits) using xorshift128+"},
+     {"xorshift128plus_uniform", xorshift128plus_uniform, METH_NOARGS, "xorshift128plus_uniform()\n--\n\nGenerate a random double in [0, 1) using xorshift128+."},
+     {"pcg32", pcg32, METH_NOARGS, "pcg32()\n--\n\nGenerate random integer (32 bits) using PCG32, a 32-bit integer is no larger than 2**32-1."},
+     {"pcg32bounded", pcg32bounded, METH_O, "pcg32bounded(range, /)\n--\n\nGenerate random integer in the 32-bit interval [0,range) using PCG32. A 32-bit integer is no larger than 2**32-1."},
+     {"pcg32_uniform", pcg32_uniform, METH_NOARGS, "pcg32_uniform()\n--\n\nGenerate a random double in [0, 1) using PCG32."},
+     {"pcg32inc", pcg32inc, METH_O, "pcg32inc(inc, /)\n--\n\nchange the increment parameter of the pcg32 generator (global, for experts)."},
+     {"pcg32_seed", pcg32state, METH_O, "pcg32_seed(seed, /)\n--\n\nseed the pcg32 generator (global)."},
+     {"xorshift128plus_seed1", xorshift128plus_seed1, METH_O, "xorshift128plus_seed1(seed, /)\n--\n\nseed the xorshift128+ generator (global, first 64 bits)."},
+     {"xorshift128plus_seed2", xorshift128plus_seed2, METH_O, "xorshift128plus_seed2(seed, /)\n--\n\nseed the xorshift128+ generator (global, second 64 bits)."},
      {NULL, NULL, 0, NULL}
 };
 
@@ -311,7 +311,7 @@ static PyMethodDef FastRandMethods[] =
 static struct PyModuleDef cModFastrand =
 {
     PyModuleDef_HEAD_INIT,
-    "fastrand",
+    "fastrand._fastrand",
     "Fast random number generation in an interval in Python: Up to 10x faster than the standard library", // module documentation,
     -1,
     FastRandMethods
@@ -319,7 +319,7 @@ static struct PyModuleDef cModFastrand =
 
 
 PyMODINIT_FUNC
-PyInit_fastrand(void)
+PyInit__fastrand(void)
 {
     PyObject *module = PyModule_Create(&cModFastrand);
     if (module == NULL) {
@@ -345,9 +345,9 @@ PyInit_fastrand(void)
 #else // PY_MAJOR_VERSION >= 3
 
 PyMODINIT_FUNC
-initfastrand(void)
+init_fastrand(void)
 {
-     (void) Py_InitModule("fastrand", FastRandMethods);
+     (void) Py_InitModule("fastrand._fastrand", FastRandMethods);
 
 }
 
