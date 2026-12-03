@@ -56,3 +56,12 @@ def test_gil_stays_disabled():
     # On free-threaded builds, importing fastrand must not re-enable the GIL.
     if hasattr(sys, "_is_gil_enabled") and "t" in getattr(sys, "abiflags", ""):
         assert not sys._is_gil_enabled()
+
+
+def test_package_exports_extension():
+    # fastrand re-exports the public names of its extension module.
+    from fastrand import _fastrand
+
+    public = {name for name in dir(_fastrand) if not name.startswith("_")}
+    assert public <= set(dir(fastrand))
+    assert ("xorshift128plusbounded" in public) == bool(fastrand.SIXTYFOUR)
