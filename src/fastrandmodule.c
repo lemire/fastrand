@@ -103,36 +103,40 @@ pcg32bounded(PyObject* self, PyObject* args) {
     long n = PyInt_AsLong(args);
     if (PyErr_Occurred()) {
       PyErr_SetString(PyExc_ValueError, "I failed the represent the parameter as a long");
-      Py_RETURN_NONE;
+      return NULL;
     }
     if ((n > 0) && (n <= UINT32_MAX))
       return Py_BuildValue("I", pcg32_random_bounded_divisionless((uint32_t)n));
     if (!PyErr_Occurred()) {
       PyErr_SetString(PyExc_ValueError, "the parameter should be between 1 and 2**32-1");
     }
-    Py_RETURN_NONE;
+    return NULL;
 }
 
 #if PY_MAJOR_VERSION >= 3 && PY_MINOR_VERSION >= 7
 static PyObject*
 pcg32randint(PyObject* self, PyObject *const *args, Py_ssize_t len_args) {
+    if (len_args != 2) {
+      PyErr_Format(PyExc_TypeError, "pcg32randint expected 2 arguments, got %zd", len_args);
+      return NULL;
+    }
     long n1 = PyInt_AsLong(args[0]);
     if (PyErr_Occurred()) {
       PyErr_SetString(PyExc_ValueError, "I failed the represent the first parameter as a long");
-      Py_RETURN_NONE;
+      return NULL;
     }
     long n2 = PyInt_AsLong(args[1]);
     if (PyErr_Occurred()) {
       PyErr_SetString(PyExc_ValueError, "I failed the represent the second parameter as a long");
-      Py_RETURN_NONE;
+      return NULL;
     }
     if(n2 < n1) {
         PyErr_SetString(PyExc_ValueError, "the second argument must be greater or equal than the first");
-        Py_RETURN_NONE;
+        return NULL;
     }
     if (((n2 - n1) > UINT32_MAX - 1)) {
         PyErr_SetString(PyExc_ValueError, "the interval cannot be greater than 2**32-1");
-        Py_RETURN_NONE;
+        return NULL;
     }
     return Py_BuildValue("I", n1 + pcg32_random_bounded_divisionless((uint32_t)(n2 - n1 + 1)));
 }
@@ -141,6 +145,9 @@ pcg32randint(PyObject* self, PyObject *const *args, Py_ssize_t len_args) {
 static PyObject*
 pcg32inc(PyObject* self, PyObject* args) {
     uint64_t n = PyInt_AsUnsignedLongLongMask(args);
+    if (n == (uint64_t)-1 && PyErr_Occurred()) {
+      return NULL;
+    }
     pcg32_init_inc(n);
     Py_RETURN_NONE;
 }
@@ -148,6 +155,9 @@ pcg32inc(PyObject* self, PyObject* args) {
 static PyObject*
 pcg32state(PyObject* self, PyObject* args) {
     uint64_t n = PyInt_AsUnsignedLongLongMask(args);
+    if (n == (uint64_t)-1 && PyErr_Occurred()) {
+      return NULL;
+    }
     pcg32_init_state(n);
     Py_RETURN_NONE;
 }
@@ -228,7 +238,7 @@ xorshift128plusbounded(PyObject* self, PyObject* args) {
     uint64_t n = (uint64_t)PyInt_AsUnsignedLongLong(args);
     if (PyErr_Occurred()) {
       PyErr_SetString(PyExc_ValueError, "I failed the represent the parameter as a ulonglong");
-      Py_RETURN_NONE;
+      return NULL;
     }
     return Py_BuildValue("K", xorshift128plus_random_bounded_divisionless(n));
 }
@@ -237,23 +247,27 @@ xorshift128plusbounded(PyObject* self, PyObject* args) {
 #if PY_MAJOR_VERSION >= 3 && PY_MINOR_VERSION >= 7 && INTPTR_MAX == INT64_MAX
 static PyObject*
 xorshift128plusrandint(PyObject* self, PyObject *const *args, Py_ssize_t len_args) {
+    if (len_args != 2) {
+      PyErr_Format(PyExc_TypeError, "xorshift128plusrandint expected 2 arguments, got %zd", len_args);
+      return NULL;
+    }
     uint64_t n1 = (uint64_t)PyInt_AsUnsignedLongLong(args[0]);
     if (PyErr_Occurred()) {
       PyErr_SetString(PyExc_ValueError, "I failed the represent the first parameter as a ulonglong");
-      Py_RETURN_NONE;
+      return NULL;
     }
     uint64_t n2 = (uint64_t)PyInt_AsUnsignedLongLong(args[1]);
     if (PyErr_Occurred()) {
       PyErr_SetString(PyExc_ValueError, "I failed the represent the second parameter as a ulonglong");
-      Py_RETURN_NONE;
+      return NULL;
     }
     if(n2 < n1) {
         PyErr_SetString(PyExc_ValueError, "the second argument must be greater or equal than the first");
-        Py_RETURN_NONE;
+        return NULL;
     }
     if (n2 - n1 == UINT64_MAX) {
         PyErr_SetString(PyExc_ValueError, "the interval cannot be greater than 2**64-1");
-        Py_RETURN_NONE;
+        return NULL;
     }
     return Py_BuildValue("K", n1 + xorshift128plus_random_bounded_divisionless((uint64_t)(n2 - n1 + 1)));
 }
@@ -262,6 +276,9 @@ xorshift128plusrandint(PyObject* self, PyObject *const *args, Py_ssize_t len_arg
 static PyObject*
 xorshift128plus_seed1(PyObject* self, PyObject* args) {
     uint64_t n = PyInt_AsUnsignedLongLongMask(args);
+    if (n == (uint64_t)-1 && PyErr_Occurred()) {
+      return NULL;
+    }
     xorshift128plus_init_state1(n);
     Py_RETURN_NONE;
 }
@@ -269,6 +286,9 @@ xorshift128plus_seed1(PyObject* self, PyObject* args) {
 static PyObject*
 xorshift128plus_seed2(PyObject* self, PyObject* args) {
     uint64_t n = PyInt_AsUnsignedLongLongMask(args);
+    if (n == (uint64_t)-1 && PyErr_Occurred()) {
+      return NULL;
+    }
     xorshift128plus_init_state2(n);
     Py_RETURN_NONE;
 }

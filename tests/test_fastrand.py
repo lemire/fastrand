@@ -65,3 +65,49 @@ def test_package_exports_extension():
     public = {name for name in dir(_fastrand) if not name.startswith("_")}
     assert public <= set(dir(fastrand))
     assert ("xorshift128plusbounded" in public) == bool(fastrand.SIXTYFOUR)
+
+
+RANDINTS = ["pcg32randint"] + (["xorshift128plusrandint"] if fastrand.SIXTYFOUR else [])
+
+
+@pytest.mark.parametrize("name", RANDINTS)
+@pytest.mark.parametrize("args", [(), (5,), (1, 2, 3)])
+def test_randint_argument_count(name, args):
+    # Used to read past the arguments (and crash) with fewer than two.
+    with pytest.raises(TypeError, match="expected 2 arguments"):
+        getattr(fastrand, name)(*args)
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda: fastrand.pcg32bounded(0),
+        lambda: fastrand.pcg32bounded(2**32),
+        lambda: fastrand.pcg32bounded("10"),
+        lambda: fastrand.pcg32randint(10, 5),
+        lambda: fastrand.pcg32randint(0, 2**32),
+        lambda: fastrand.pcg32randint("a", 5),
+    ]
+    + (
+        [
+            lambda: fastrand.xorshift128plusbounded(-1),
+            lambda: fastrand.xorshift128plusrandint(10, 5),
+            lambda: fastrand.xorshift128plusrandint(0, 2**64 - 1),
+        ]
+        if fastrand.SIXTYFOUR
+        else []
+    ),
+)
+def test_invalid_arguments_raise_value_error(call):
+    # Used to raise SystemError ("returned a result with an exception set").
+    with pytest.raises(ValueError):
+        call()
+
+
+@pytest.mark.parametrize(
+    "name", ["pcg32inc", "pcg32_seed", "xorshift128plus_seed1", "xorshift128plus_seed2"]
+)
+def test_seed_rejects_non_integers(name):
+    with pytest.raises(TypeError):
+        getattr(fastrand, name)("42")
+    getattr(fastrand, name)(-1)  # any integer is accepted, modulo 2**64
