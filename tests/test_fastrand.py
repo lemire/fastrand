@@ -1,3 +1,4 @@
+import math
 import sys
 import threading
 
@@ -12,6 +13,8 @@ def test_pcg32_ranges():
         assert 100 <= fastrand.pcg32randint(100, 1000) <= 1000
         assert 0 <= fastrand.pcg32() < 2**32
         assert 0.0 <= fastrand.pcg32_uniform() < 1.0
+        assert 0.0 <= fastrand.pcg32_uniform_closed() <= 1.0
+        assert 0.0 < fastrand.pcg32_uniform_open() < 1.0
 
 
 def test_pcg32_seed_is_reproducible():
@@ -26,6 +29,8 @@ def test_xorshift128plus():
     for _ in range(10000):
         assert 0 <= fastrand.xorshift128plus() < 2**64
         assert 0.0 <= fastrand.xorshift128plus_uniform() < 1.0
+        assert 0.0 <= fastrand.xorshift128plus_uniform_closed() <= 1.0
+        assert 0.0 < fastrand.xorshift128plus_uniform_open() < 1.0
     if fastrand.SIXTYFOUR:
         for _ in range(10000):
             assert 0 <= fastrand.xorshift128plusbounded(1001) < 1001
@@ -40,7 +45,11 @@ def test_threads():
         try:
             for _ in range(20000):
                 assert 0 <= fastrand.pcg32bounded(1000) < 1000
+                assert 0.0 <= fastrand.pcg32_uniform_closed() <= 1.0
+                assert 0.0 < fastrand.pcg32_uniform_open() < 1.0
                 assert 0 <= fastrand.xorshift128plus() < 2**64
+                assert 0.0 <= fastrand.xorshift128plus_uniform_closed() <= 1.0
+                assert 0.0 < fastrand.xorshift128plus_uniform_open() < 1.0
         except Exception as e:  # pragma: no cover
             errors.append(e)
 
@@ -111,3 +120,99 @@ def test_seed_rejects_non_integers(name):
     with pytest.raises(TypeError):
         getattr(fastrand, name)("42")
     getattr(fastrand, name)(-1)  # any integer is accepted, modulo 2**64
+
+
+def test_pcg32_uniform_formulas_and_boundaries():
+    try:
+        fastrand.pcg32_seed(12345)
+        raw = [fastrand.pcg32() for _ in range(100)]
+
+        fastrand.pcg32_seed(12345)
+        closed = [fastrand.pcg32_uniform_closed() for _ in range(100)]
+        assert closed == [r / 4294967295.0 for r in raw]
+
+        fastrand.pcg32_seed(12345)
+        opened = [fastrand.pcg32_uniform_open() for _ in range(100)]
+        assert opened == [(r + 0.5) * 2.0**-32 for r in raw]
+
+        # Seeds below invert the PCG32 output function (rot=0) to hit exact raw outputs.
+        # First input where r * (1.0 / 4294967295.0) is 1 ULP low vs r / 4294967295.0.
+        ulp_state = 0x1000048001200
+        fastrand.pcg32_seed(ulp_state)
+        assert fastrand.pcg32() == 2097153
+        fastrand.pcg32_seed(ulp_state)
+        assert fastrand.pcg32_uniform_closed() == 2097153 / 4294967295.0
+
+        # Boundary r = 0
+        fastrand.pcg32_seed(0)
+        assert fastrand.pcg32() == 0
+        fastrand.pcg32_seed(0)
+        assert fastrand.pcg32_uniform_closed() == 0.0
+        fastrand.pcg32_seed(0)
+        assert fastrand.pcg32_uniform_open() == 2.0**-33
+
+        # Boundary r = 2**32 - 1
+        max_state = 0x7FFFE0000000000
+        fastrand.pcg32_seed(max_state)
+        assert fastrand.pcg32() == 0xFFFFFFFF
+        fastrand.pcg32_seed(max_state)
+        assert fastrand.pcg32_uniform_closed() == 1.0
+        fastrand.pcg32_seed(max_state)
+        assert fastrand.pcg32_uniform_open() == 1.0 - 2.0**-33
+    finally:
+        fastrand.pcg32_seed(0x853C49E6748FEA9B)
+
+
+def test_xorshift128plus_uniform_formulas_and_boundaries():
+    s1, s2 = 3678629397846363829, 2900481245226533291
+    try:
+        fastrand.xorshift128plus_seed1(s1)
+        fastrand.xorshift128plus_seed2(s2)
+        raw = [fastrand.xorshift128plus() for _ in range(100)]
+
+        fastrand.xorshift128plus_seed1(s1)
+        fastrand.xorshift128plus_seed2(s2)
+        closed = [fastrand.xorshift128plus_uniform_closed() for _ in range(100)]
+        assert closed == [(r >> 11) / 9007199254740991.0 for r in raw]
+
+        fastrand.xorshift128plus_seed1(s1)
+        fastrand.xorshift128plus_seed2(s2)
+        opened = [fastrand.xorshift128plus_uniform_open() for _ in range(100)]
+        assert opened == [((r >> 12) + 0.5) * 2.0**-52 for r in raw]
+
+        # Boundary r = 0
+        fastrand.xorshift128plus_seed1(0)
+        fastrand.xorshift128plus_seed2(0)
+        assert fastrand.xorshift128plus() == 0
+        fastrand.xorshift128plus_seed1(0)
+        fastrand.xorshift128plus_seed2(0)
+        assert fastrand.xorshift128plus_uniform_closed() == 0.0
+        fastrand.xorshift128plus_seed1(0)
+        fastrand.xorshift128plus_seed2(0)
+        assert fastrand.xorshift128plus_uniform_open() == 2.0**-53
+
+        # Seeds below invert xorshift128+ with s0=0 to hit exact 64-bit boundary outputs.
+        # Top 53 bits = 2**53 - 2: must stay strictly below 1.0 (reciprocal multiply rounds to 1.0).
+        max_m1_s1 = 0x307FFF9F07FF3FF
+        fastrand.xorshift128plus_seed1(max_m1_s1)
+        fastrand.xorshift128plus_seed2(0)
+        assert fastrand.xorshift128plus() == 0xFFFFFFFFFFFFF000
+        fastrand.xorshift128plus_seed1(max_m1_s1)
+        fastrand.xorshift128plus_seed2(0)
+        assert fastrand.xorshift128plus_uniform_closed() == math.nextafter(1.0, 0.0)
+
+        # Boundary r = 2**64 - 1 (top 53 bits all 1)
+        max_s1 = 0xF83FFE0FFFFC00
+        fastrand.xorshift128plus_seed1(max_s1)
+        fastrand.xorshift128plus_seed2(0)
+        assert fastrand.xorshift128plus() == 0xFFFFFFFFFFFFFFFF
+        fastrand.xorshift128plus_seed1(max_s1)
+        fastrand.xorshift128plus_seed2(0)
+        assert fastrand.xorshift128plus_uniform_closed() == 1.0
+        fastrand.xorshift128plus_seed1(max_s1)
+        fastrand.xorshift128plus_seed2(0)
+        assert fastrand.xorshift128plus_uniform_open() == 1.0 - 2.0**-53
+    finally:
+        # Restore non-zero global state for any subsequent tests
+        fastrand.xorshift128plus_seed1(s1)
+        fastrand.xorshift128plus_seed2(s2)
