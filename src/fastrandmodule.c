@@ -166,7 +166,23 @@ static PyObject*
 pcg32_uniform(PyObject* self, PyObject* args) {
     uint32_t r = pcg32_random();
     double result = (double)r * 0x1p-32; // Divide by 2^32
-    return Py_BuildValue("d", result);
+    return PyFloat_FromDouble(result);
+}
+
+static PyObject*
+pcg32_uniform_closed(PyObject* self, PyObject* args) {
+    uint32_t r = pcg32_random();
+    // Divide directly by 2^32 - 1 so every output is correctly rounded on [0, 1].
+    double result = (double)r / 4294967295.0;
+    return PyFloat_FromDouble(result);
+}
+
+static PyObject*
+pcg32_uniform_open(PyObject* self, PyObject* args) {
+    uint32_t r = pcg32_random();
+    // Exact (r + 0.5) / 2^32 in (0, 1), folded into integer bit 0 to avoid FP add.
+    double result = (double)(((uint64_t)r << 1) | 1) * 0x1p-33;
+    return PyFloat_FromDouble(result);
 }
 
 /**
@@ -175,11 +191,11 @@ pcg32_uniform(PyObject* self, PyObject* args) {
 */
 
 // This is the global state for the xorshift128+ generator.
-uint64_t xorshift128plus_s[2]= {3678629397846363829,2900481245226533291};
+static uint64_t xorshift128plus_s[2]= {3678629397846363829,2900481245226533291};
 
 // Generate a random number in the range [0, 2**64-1]
 //http://xorshift.di.unimi.it/xorshift128plus.c
-uint64_t xorshift128plus(void) {
+static inline uint64_t xorshift128plus(void) {
     FASTRAND_LOCK(xorshift128plus_mutex);
     uint64_t s1 = xorshift128plus_s[0];
     const uint64_t s0 = xorshift128plus_s[1];
@@ -297,7 +313,24 @@ static PyObject*
 xorshift128plus_uniform(PyObject* self, PyObject* args) {
     uint64_t r = xorshift128plus();
     double result = (double)(r & 0x1FFFFFFFFFFFFF) * 0x1p-53; // Divide by 2^53
-    return Py_BuildValue("d", result);
+    return PyFloat_FromDouble(result);
+}
+
+static PyObject*
+xorshift128plus_uniform_closed(PyObject* self, PyObject* args) {
+    uint64_t r = xorshift128plus();
+    // Divide directly by 2^53 - 1 for [0, 1]: multiplying by 1.0 / (2^53 - 1)
+    // rounds up and maps both 2^53 - 1 and 2^53 - 2 to 1.0.
+    double result = (double)(r >> 11) / 9007199254740991.0;
+    return PyFloat_FromDouble(result);
+}
+
+static PyObject*
+xorshift128plus_uniform_open(PyObject* self, PyObject* args) {
+    uint64_t r = xorshift128plus();
+    // Exact ((r >> 12) + 0.5) / 2^52 in (0, 1), folded into bit 0 to avoid FP add.
+    double result = (double)((r >> 11) | 1) * 0x1p-53;
+    return PyFloat_FromDouble(result);
 }
 
 // This is the module method table.
@@ -315,9 +348,13 @@ static PyMethodDef FastRandMethods[] =
 #endif // PY_MAJOR_VERSION >= 3 && PY_MINOR_VERSION >= 7
      {"xorshift128plus", xorshift, METH_NOARGS, "xorshift128plus()\n--\n\ngenerate random integer (64 bits) using xorshift128+"},
      {"xorshift128plus_uniform", xorshift128plus_uniform, METH_NOARGS, "xorshift128plus_uniform()\n--\n\nGenerate a random double in [0, 1) using xorshift128+."},
+     {"xorshift128plus_uniform_closed", xorshift128plus_uniform_closed, METH_NOARGS, "xorshift128plus_uniform_closed()\n--\n\nGenerate a random double in [0, 1] using xorshift128+."},
+     {"xorshift128plus_uniform_open", xorshift128plus_uniform_open, METH_NOARGS, "xorshift128plus_uniform_open()\n--\n\nGenerate a random double in (0, 1) using xorshift128+."},
      {"pcg32", pcg32, METH_NOARGS, "pcg32()\n--\n\nGenerate random integer (32 bits) using PCG32, a 32-bit integer is no larger than 2**32-1."},
      {"pcg32bounded", pcg32bounded, METH_O, "pcg32bounded(range, /)\n--\n\nGenerate random integer in the 32-bit interval [0,range) using PCG32. A 32-bit integer is no larger than 2**32-1."},
      {"pcg32_uniform", pcg32_uniform, METH_NOARGS, "pcg32_uniform()\n--\n\nGenerate a random double in [0, 1) using PCG32."},
+     {"pcg32_uniform_closed", pcg32_uniform_closed, METH_NOARGS, "pcg32_uniform_closed()\n--\n\nGenerate a random double in [0, 1] using PCG32."},
+     {"pcg32_uniform_open", pcg32_uniform_open, METH_NOARGS, "pcg32_uniform_open()\n--\n\nGenerate a random double in (0, 1) using PCG32."},
      {"pcg32inc", pcg32inc, METH_O, "pcg32inc(inc, /)\n--\n\nchange the increment parameter of the pcg32 generator (global, for experts)."},
      {"pcg32_seed", pcg32state, METH_O, "pcg32_seed(seed, /)\n--\n\nseed the pcg32 generator (global)."},
      {"xorshift128plus_seed1", xorshift128plus_seed1, METH_O, "xorshift128plus_seed1(seed, /)\n--\n\nseed the xorshift128+ generator (global, first 64 bits)."},
