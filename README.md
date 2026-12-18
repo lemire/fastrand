@@ -20,6 +20,10 @@ print("Generate a random 32-bit integer.")
 fastrand.pcg32()
 print("Generate a number in [0,1).")
 fastrand.pcg32_uniform()
+print("Generate a number in [0,1].")
+fastrand.pcg32_uniform_closed()
+print("Generate a number in (0,1).")
+fastrand.pcg32_uniform_open()
 
 if fastrand.SIXTYFOUR: # support for xorshift128+ is limited to some 64-bit platforms (linux, macos, etc.)
     print("generate an integer in [0,1001)")
@@ -30,9 +34,13 @@ if fastrand.SIXTYFOUR: # support for xorshift128+ is limited to some 64-bit plat
     fastrand.xorshift128plus()
     print("Generate a number in [0,1).")
     fastrand.xorshift128plus_uniform()
+    print("Generate a number in [0,1].")
+    fastrand.xorshift128plus_uniform_closed()
+    print("Generate a number in (0,1).")
+    fastrand.xorshift128plus_uniform_open()
 ```
 
-We also include functions for fast float generation.
+We also include functions for fast float generation: `*_uniform` returns values in `[0, 1)`, `*_uniform_closed` in `[0, 1]`, and `*_uniform_open` in `(0, 1)`.
 
 It is nearly an order of magnitude faster than the alternatives:
 
